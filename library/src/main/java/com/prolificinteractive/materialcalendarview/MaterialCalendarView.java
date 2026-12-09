@@ -29,6 +29,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.viewpager.widget.ViewPager;
 
+import com.github.prolificinteractive.materialcalendarview.R;
 import com.prolificinteractive.materialcalendarview.format.ArrayWeekDayFormatter;
 import com.prolificinteractive.materialcalendarview.format.DateFormatDayFormatter;
 import com.prolificinteractive.materialcalendarview.format.DayFormatter;
@@ -205,6 +206,7 @@ public class MaterialCalendarView extends ViewGroup {
         title = content.findViewById(R.id.month_name);
         ForwardArrowButton = content.findViewById(R.id.next);
         pager = new CalendarPager(getContext());
+        pager.setOnInteractionEndListener(this::onPagerInteractionEnd);
 
         backArrowButton.setOnClickListener(onClickListener);
         ForwardArrowButton.setOnClickListener(onClickListener);
@@ -1687,7 +1689,66 @@ public class MaterialCalendarView extends ViewGroup {
         return new StateBuilder();
     }
 
+    // Holds the most recently requested state while its application to the adapter is deferred
+    // (see commit() below). Only ever accessed on the UI thread.
+    private State pendingState;
+    private boolean pendingStateScheduled = false;
+
     private void commit(State state) {
+        // state() must always return the latest *requested* state immediately, even if applying
+        // it below is deferred - otherwise a second commit() issued before a deferred first one
+        // runs would call state().edit() against stale fields and silently drop the first
+        // commit's change once both are eventually applied.
+        this.state = state;
+
+        // commit() replaces the pager's adapter (see below). If that happens while a finger is
+        // down on the pager, ViewPager.onTouchEvent can crash with an IndexOutOfBoundsException
+        // because its internal item list is rebuilt mid-gesture. Defer until the touch ends. Only
+        // the latest requested state is kept, so several commits issued during one gesture
+        // coalesce into a single adapter rebuild instead of replaying each intermediate state.
+        // Nothing is posted here: the pager calls onPagerInteractionEnd() when the gesture ends.
+        if (pager.isUserInteracting()) {
+            pendingState = state;
+            return;
+        }
+
+        // Not interacting: apply immediately. Drop any state left behind by an earlier deferred
+        // commit whose drain hasn't run yet - otherwise that stale state could later be applied
+        // on top of this newer one and revert it, while state() already reports the newer one.
+        pendingState = null;
+        applyState(state);
+    }
+
+    /**
+     * Called by {@link CalendarPager} once a touch gesture finishes, so deferred work can run
+     * without spinning a runnable on the main thread for the duration of the gesture.
+     */
+    private void onPagerInteractionEnd() {
+        if (pendingState != null && !pendingStateScheduled) {
+            pendingStateScheduled = true;
+            // Posted rather than applied inline so the adapter is rebuilt once we're fully out
+            // of the touch-dispatch call stack this callback is fired from.
+            pager.post(this::applyPendingState);
+        }
+    }
+
+    private void applyPendingState() {
+        pendingStateScheduled = false;
+        State stateToApply = pendingState;
+        if (stateToApply == null) {
+            return;
+        }
+        if (pager.isUserInteracting()) {
+            // A new gesture started before this ran. Leave the state pending and return; the
+            // next onPagerInteractionEnd() reschedules it. Deliberately no re-post here - that
+            // would keep a runnable queued every frame for the whole gesture.
+            return;
+        }
+        pendingState = null;
+        applyState(stateToApply);
+    }
+
+    private void applyState(State state) {
         // Use the calendarDayToShow to determine which date to focus on for the case of switching between month and week views
         CalendarDay calendarDayToShow = null;
         if (adapter != null && state.cacheCurrentPosition) {
@@ -1722,7 +1783,7 @@ public class MaterialCalendarView extends ViewGroup {
             }
         }
 
-        this.state = state;
+        // this.state was already updated in commit() when this state was first requested.
         // Save states parameters
         calendarMode = state.calendarMode;
         firstDayOfWeek = state.firstDayOfWeek;
