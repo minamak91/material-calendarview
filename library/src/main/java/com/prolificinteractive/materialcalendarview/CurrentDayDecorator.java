@@ -7,6 +7,8 @@ import android.text.style.ForegroundColorSpan;
 
 import androidx.core.content.ContextCompat;
 
+import com.github.prolificinteractive.materialcalendarview.R;
+
 public class CurrentDayDecorator implements DayViewDecorator {
 
     private final Drawable selectionDrawable;

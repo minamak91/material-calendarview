@@ -45,17 +45,17 @@ public class CustomMultipleDotSpan implements LineBackgroundSpan {
     ) {
 
         int total = color.length > 5 ? 5 : color.length;
-        int leftMost = (total - 1) * (-context.getResources().getDimensionPixelSize(R.dimen._3sdp));
+        int leftMost = (total - 1) * (-context.getResources().getDimensionPixelSize(com.intuit.sdp.R.dimen._3sdp));
 
         for (int i = 0; i < total; i++) {
             int oldColor = paint.getColor();
             if (color[i] != 0) {
                 paint.setColor(color[i]);
             }
-            int extraMarginDots = context.getResources().getDimensionPixelSize(R.dimen._6sdp);
+            int extraMarginDots = context.getResources().getDimensionPixelSize(com.intuit.sdp.R.dimen._6sdp);
             canvas.drawCircle((left + right) / 2 - leftMost, bottom + extraMarginDots, radius, paint);
             paint.setColor(oldColor);
-            leftMost += context.getResources().getDimensionPixelSize(R.dimen._6sdp);
+            leftMost += context.getResources().getDimensionPixelSize(com.intuit.sdp.R.dimen._6sdp);
         }
     }
 }

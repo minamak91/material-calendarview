@@ -24,7 +24,7 @@ public class ViolationsDecorator implements DayViewDecorator {
 
     @Override
     public void decorate(DayViewFacade view) {
-        float dotSpanRadius = context.getResources().getDimension(R.dimen._2sdp);
+        float dotSpanRadius = context.getResources().getDimension(com.intuit.sdp.R.dimen._2sdp);
         view.addSpan(new CustomMultipleDotSpan(context, dotSpanRadius, color));
     }
 }
